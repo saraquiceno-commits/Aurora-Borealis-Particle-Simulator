@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: ff485572092c3c94bab9cada566b66b7
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - auroraCompute: {fileID: 7200000, guid: f09038e26e002d54ca79e1c42edfcbb4, type: 3}
+  - auroraVisualEffect: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

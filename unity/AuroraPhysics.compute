@@ -1,0 +1,105 @@
+#pragma kernel CSMain
+
+RWStructuredBuffer<float3> positionBuffer;
+RWStructuredBuffer<float3> velocityBuffer;
+
+float _Time;
+float _DeltaTime;
+
+// ============================================================
+// FUNCIÓN HASH (Generador pseudo-aleatorio determinista en GPU)
+// ============================================================
+float hash(uint n) {
+    n = (n << 13U) ^ n;
+    n = n * (n * n * 15731U + 789221U) + 1376312589U;
+    return float(n & 0x7fffffffU) / 2147483648.0f;
+}
+
+// ============================================================
+// Campo magnético dipolar terrestre (Con Softening)
+// ============================================================
+float3 DipoleMagneticField(float3 pos)
+{
+    float3 m = float3(0, 1, 0); 
+    float r = length(pos);
+    r = max(r, 3.5f); 
+    
+    float r5 = pow(r, 5.0f);
+    return (3.0f * dot(m, pos) * pos - m * r * r) / r5;
+}
+
+// ============================================================
+// Condiciones Iniciales con Turbulencia y Espesor
+// ============================================================
+float3 GetInitialPosition(uint index)
+{
+    // Creamos tres números aleatorios basados en el índice de la partícula
+    float h1 = hash(index);
+    float h2 = hash(index + 500000);
+    float h3 = hash(index + 1000000);
+
+    float angle = h1 * 6.28318f; 
+    
+    // TRUCO: Ya no es un anillo perfecto, ahora es una capa ancha (de radio 9 a 13)
+    float radius = 9.0f + h2 * 4.0f; 
+    float yPos = 9.0f + h3 * 3.0f; // Dispersión en la altura de entrada
+    
+    return float3(
+        cos(angle) * radius,
+        yPos,
+        sin(angle) * radius
+    );
+}
+
+float3 GetInitialVelocity(uint index, float3 pos)
+{
+    float h = hash(index + 1500000);
+    
+    // Calculamos un vector tangencial para darle un "giro" orbital a la partícula
+    float3 tangential = normalize(float3(-pos.z, 0.0f, pos.x));
+    
+    // Caída vertical + empuje orbital para envolver las líneas + ruido térmico caótico
+    float3 vBase = float3(0.0f, -14.0f, 0.0f);
+    float3 vOrbital = tangential * 4.5f;
+    float3 vRuido = (float3(hash(index), hash(index + 1), hash(index + 2)) - 0.5f) * 3.0f;
+
+    return vBase + vOrbital + vRuido;
+}
+
+// ============================================================
+// KERNEL PRINCIPAL
+// ============================================================
+[numthreads(64, 1, 1)]
+void CSMain (uint3 id : SV_DispatchThreadID)
+{
+    uint index = id.x;
+    if (index >= 500000) return;
+
+    float3 pos = positionBuffer[index];
+    float3 vel = velocityBuffer[index];
+    
+    if (length(pos) < 0.001f)
+    {
+        pos = GetInitialPosition(index);
+        vel = GetInitialVelocity(index, pos);
+    }
+
+    // Calcular Fuerza de Lorentz
+    float3 B = DipoleMagneticField(pos);
+    float q_over_m = -35.0f; // Ajustamos la relación carga/masa para espirales más cerradas
+    float3 accel = q_over_m * cross(vel, B);
+
+    // Integración numérica
+    vel += accel * _DeltaTime;
+    pos += vel * _DeltaTime;
+
+    // Sistema de reciclaje perpetuo
+    if (length(pos) < 3.5f || length(pos) > 30.0f || any(isnan(pos)))
+    {
+        pos = GetInitialPosition(index);
+        vel = GetInitialVelocity(index, pos);
+    }
+
+    positionBuffer[index] = pos;
+    velocityBuffer[index] = vel;
+}
