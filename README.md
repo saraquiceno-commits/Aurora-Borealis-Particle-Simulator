@@ -2,7 +2,7 @@
 Simulation of the precipitation of charged particles in the Earth's magnetosphere and their interaction with the atmosphere, with the aim of modeling the aurora borealis.
 
 
-*Estado*: Fase 1 finalizada — Fase 2 en desarrollo
+*Estado*: Fase 1 & 2 Completed.
 ----
 ## Table of Contents
 - [Preliminary Porject Description](#preliminary-project-description)
@@ -58,3 +58,14 @@ $$\dot{\mathbf{y}} = \begin{bmatrix} \vec{a} = (q/m)(\vec{v} \times \vec{B}) \\ 
 
 ### Magnetic Mirror and Polar Precipitation
 Particles trapped in the Van Allen belt experience the magnetic mirror effect, as they approach the poles, where the magnetic field intensifies, the angle of incidence $\alpha$ increases until the parallel velocity component reverses, causing the particle to bounce back. Those that pass through the loss cone plunge into the atmosphere, giving rise to auroras.
+
+## Results (Python simulation)
+500,000 particles simulated. 5,129 (about 1%) reached the atmosphere.
+Impacts concentrate at about 65 to 68 degrees latitude in both hemispheres.
+
+![Distribution of particle impacts by latitude](histograma_impactos.png)
+
+## Repository structure
+- matlab: trajectories with ODE45
+- python: parallel simulation with CUDA
+- unity: visual prototype
